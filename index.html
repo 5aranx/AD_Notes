@@ -37,11 +37,10 @@
       align-items: center;
       gap: 8px;
       padding: 8px 12px;
-      background: rgba(24, 27, 34, 0.92);
-      backdrop-filter: blur(8px);
+      background: rgba(24, 27, 34, 0.96);
       border: 1px solid var(--border);
       border-radius: 10px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     }
     #toolbar .title {
       font-weight: 600;
@@ -146,6 +145,7 @@
       top: 0;
       left: 0;
       transform-origin: 0 0;
+      will-change: transform;
     }
     #edges-layer {
       position: absolute;
@@ -185,7 +185,8 @@
       font-size: 13px;
       line-height: 1.5;
       touch-action: pan-y;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+      content-visibility: auto;
+      contain: layout style;
       transition: opacity 0.2s ease;
     }
     .canvas-node.dimmed, .canvas-group.dimmed { opacity: 0.16; }
@@ -448,10 +449,16 @@
     let nodeElements = {};
     let bounds = { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
 
+    let rafPending = false;
     function applyTransform() {
-      world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
-      zoomLabel.textContent = `${Math.round(scale * 100)}%`;
-      drawMinimap();
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        world.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+        zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+        drawMinimap();
+      });
     }
 
     function drawMinimap() {
@@ -861,18 +868,22 @@
         fitToScreen();
         statusEl.textContent = `${allNodes.length} nodes · ${(data.edges || []).length} edges · Drag to pan, scroll/pinch to zoom`;
 
-        const mermaidBlocks = document.querySelectorAll("pre code.language-mermaid");
-        for (let i = 0; i < mermaidBlocks.length; i++) {
-          const code = mermaidBlocks[i];
+        const mermaidBlocks = Array.from(document.querySelectorAll("pre code.language-mermaid"));
+        let idx = 0;
+        async function renderNextMermaid() {
+          if (idx >= mermaidBlocks.length) return;
+          const code = mermaidBlocks[idx++];
           const pre = code.parentElement;
           try {
-            const { svg } = await mermaid.render(`mmd-${i}`, code.textContent);
+            const { svg } = await mermaid.render(`mmd-${idx}`, code.textContent);
             const div = document.createElement("div");
             div.className = "mermaid";
             div.innerHTML = svg;
             pre.replaceWith(div);
           } catch (_) {}
+          setTimeout(renderNextMermaid, 16);
         }
+        setTimeout(renderNextMermaid, 100);
       } catch (err) {
         statusEl.textContent = `Failed to load AD.canvas: ${err.message}`;
       }
