@@ -438,6 +438,13 @@
     let startY = 0;
     let allNodes = [];
     let nodeMapJson = {};
+    let stemToPath = {
+      "00 - Active Directory Attack Flow Map": "00-MOCs/00 - Active Directory Attack Flow Map.md",
+      "04a - ACL, GPO, DNS & Sites Abuse": "00-MOCs/04a - ACL, GPO, DNS & Sites Abuse.md",
+      "04b - Delegation, Kerberos & Machine Quota": "00-MOCs/04b - Delegation, Kerberos & Machine Quota.md",
+      "04c - AD CS Exploitation Pipeline": "00-MOCs/04c - AD CS Exploitation Pipeline.md",
+      "08 - Offensive & Assessment Toolkit": "00-MOCs/08 - Offensive & Assessment Toolkit.md"
+    };
     let nodeElements = {};
     let bounds = { minX: 0, minY: 0, maxX: 1000, maxY: 1000 };
 
@@ -547,11 +554,62 @@
             }
           });
         }
+        md = md.replace(/\[\[([^\]]+)\]\]/g, (_, inner) => {
+          const target = inner.split("|")[0].trim();
+          const label = inner.split("|")[1]?.trim() || target;
+          if (target === "AD.canvas") return `[AD.canvas](#close-drawer)`;
+          if (stemToPath[target]) return `[${label}](#note:${encodeURIComponent(stemToPath[target])})`;
+          return `\`${label}\``;
+        });
         drawerContent.innerHTML = marked.parse(md);
+        drawerContent.querySelectorAll('a[href^="#note:"]').forEach(a => {
+          a.style.color = "var(--accent)";
+          a.onclick = (e) => {
+            e.preventDefault();
+            const p = decodeURIComponent(a.getAttribute("href").slice(6));
+            openNoteByPath(p, a.textContent);
+          };
+        });
+        drawerContent.querySelectorAll('a[href="#close-drawer"]').forEach(a => {
+          a.style.color = "var(--accent)";
+          a.onclick = (e) => { e.preventDefault(); drawer.classList.remove("open"); };
+        });
       } catch (err) {
         drawerContent.innerHTML = `<p>Could not load note: ${err.message}</p>`;
       }
     }
+
+    async function openNoteDrawer(nodeId, fallbackTitle) {
+      const relPath = nodeMapJson[nodeId];
+      if (!relPath) return;
+      return openNoteByPath(relPath, fallbackTitle);
+    }
+
+    async function openNoteByPath(relPath, fallbackTitle) {
+      drawerTitle.textContent = fallbackTitle || relPath;
+      drawerGh.href = `https://github.com/5aranx/AD_Notes/blob/main/${encodeURI(relPath)}`;
+      drawerMeta.innerHTML = "";
+      drawerContent.innerHTML = "<p>Loading note...</p>";
+      drawer.classList.add("open");
+
+      try {
+        const res = await fetch(`./${encodeURI(relPath)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        let md = await res.text();
+        const fmMatch = md.match(/^---\n([\s\S]*?)\n---\n/);
+        if (fmMatch) {
+          const fm = fmMatch[1];
+          md = md.slice(fmMatch[0].length);
+          ["note_id", "phase", "mitre", "impact_tier", "state_modifying"].forEach(k => {
+            const m = fm.match(new RegExp(`^${k}:\\s*(.+)$`, "m"));
+            if (m) {
+              const span = document.createElement("span");
+              span.className = "meta-tag";
+              span.textContent = `${k}: ${m[1].trim()}`;
+              drawerMeta.appendChild(span);
+            }
+          });
+        }
 
     document.getElementById("drawer-close").onclick = () => drawer.classList.remove("open");
 
@@ -702,7 +760,13 @@
         ]);
         if (!canvasRes.ok) throw new Error(`HTTP ${canvasRes.status}`);
         const data = await canvasRes.json();
-        if (mapRes && mapRes.ok) nodeMapJson = await mapRes.json();
+        if (mapRes && mapRes.ok) {
+          nodeMapJson = await mapRes.json();
+          Object.values(nodeMapJson).forEach(rel => {
+            const stem = rel.split("/").pop().replace(/\.md$/, "");
+            stemToPath[stem] = rel;
+          });
+        }
 
         allNodes = data.nodes || [];
         const nodeMap = Object.fromEntries(allNodes.map(n => [n.id, n]));
