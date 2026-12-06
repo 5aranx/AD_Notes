@@ -355,7 +355,8 @@
 </head>
 <body>
   <div id="toolbar">
-    <span class="title">AD_Notes Canvas</span>
+    <span class="title">AD_Notes</span>
+    <select id="canvas-select" class="btn" title="Switch Canvas"></select>
     <input id="search" type="text" placeholder="Jump to node (e.g. ESC1, DCSync, Certipy, M4)..." />
     <button class="btn" id="btn-fit">Fit</button>
     <button class="btn" id="btn-zoom-in">+</button>
@@ -735,10 +736,49 @@
       }
     });
 
-    async function loadCanvas() {
+    const canvasSelect = document.getElementById("canvas-select");
+    let currentCanvasFile = new URLSearchParams(location.search).get("canvas") || "AD.canvas";
+
+    async function discoverCanvases() {
+      let files = ["AD.canvas"];
       try {
+        const res = await fetch("https://api.github.com/repos/5aranx/AD_Notes/contents/");
+        if (res.ok) {
+          const items = await res.json();
+          const found = items
+            .filter(i => i.type === "file" && i.name.endsWith(".canvas"))
+            .map(i => i.name);
+          if (found.length) {
+            files = ["AD.canvas", ...found.filter(f => f !== "AD.canvas").sort()];
+          }
+        }
+      } catch (_) {}
+      canvasSelect.innerHTML = "";
+      files.forEach(f => {
+        const opt = document.createElement("option");
+        opt.value = f;
+        opt.textContent = f;
+        if (f === currentCanvasFile) opt.selected = true;
+        canvasSelect.appendChild(opt);
+      });
+    }
+
+    canvasSelect.addEventListener("change", () => {
+      currentCanvasFile = canvasSelect.value;
+      const url = new URL(location.href);
+      url.searchParams.set("canvas", currentCanvasFile);
+      history.replaceState(null, "", url);
+      world.querySelectorAll(".canvas-group, .canvas-node").forEach(el => el.remove());
+      edgesLayer.querySelectorAll("path, text").forEach(el => el.remove());
+      nodeElements = {};
+      loadCanvas(currentCanvasFile);
+    });
+
+    async function loadCanvas(canvasFile = currentCanvasFile) {
+      try {
+        statusEl.textContent = `Loading ${canvasFile}...`;
         const [canvasRes, mapRes] = await Promise.all([
-          fetch("./AD.canvas"),
+          fetch(`./${encodePath(canvasFile)}`),
           fetch("./node_map.json").catch(() => null)
         ]);
         if (!canvasRes.ok) throw new Error(`HTTP ${canvasRes.status}`);
@@ -865,7 +905,7 @@
       }
     }
 
-    loadCanvas();
+    discoverCanvases().then(() => loadCanvas(currentCanvasFile));
   </script>
 </body>
 </html>
