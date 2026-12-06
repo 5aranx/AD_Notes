@@ -537,6 +537,10 @@
     async function openNoteDrawer(nodeId, fallbackTitle) {
       const relPath = nodeMapJson[nodeId];
       if (!relPath) return;
+      return openNoteByPath(relPath, fallbackTitle);
+    }
+
+    async function openNoteByPath(relPath, fallbackTitle) {
       drawerTitle.textContent = fallbackTitle || relPath;
       drawerGh.href = `https://github.com/5aranx/AD_Notes/blob/main/${encodeURI(relPath)}`;
       drawerMeta.innerHTML = "";
@@ -585,38 +589,6 @@
         drawerContent.innerHTML = `<p>Could not load note: ${err.message}</p>`;
       }
     }
-
-    async function openNoteDrawer(nodeId, fallbackTitle) {
-      const relPath = nodeMapJson[nodeId];
-      if (!relPath) return;
-      return openNoteByPath(relPath, fallbackTitle);
-    }
-
-    async function openNoteByPath(relPath, fallbackTitle) {
-      drawerTitle.textContent = fallbackTitle || relPath;
-      drawerGh.href = `https://github.com/5aranx/AD_Notes/blob/main/${encodeURI(relPath)}`;
-      drawerMeta.innerHTML = "";
-      drawerContent.innerHTML = "<p>Loading note...</p>";
-      drawer.classList.add("open");
-
-      try {
-        const res = await fetch(`./${encodeURI(relPath)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        let md = await res.text();
-        const fmMatch = md.match(/^---\n([\s\S]*?)\n---\n/);
-        if (fmMatch) {
-          const fm = fmMatch[1];
-          md = md.slice(fmMatch[0].length);
-          ["note_id", "phase", "mitre", "impact_tier", "state_modifying"].forEach(k => {
-            const m = fm.match(new RegExp(`^${k}:\\s*(.+)$`, "m"));
-            if (m) {
-              const span = document.createElement("span");
-              span.className = "meta-tag";
-              span.textContent = `${k}: ${m[1].trim()}`;
-              drawerMeta.appendChild(span);
-            }
-          });
-        }
 
     document.getElementById("drawer-close").onclick = () => drawer.classList.remove("open");
 
