@@ -1,0 +1,29 @@
+name: Guard Note & Canvas Deletions
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  no-deletions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Block deletion of existing notes or canvases by contributors
+        run: |
+          if [ "${{ github.actor }}" = "5aranx" ]; then
+            echo "Owner push allowed."
+            exit 0
+          fi
+          DELETED=$(git diff --diff-filter=D --name-only HEAD~1 HEAD -- '*.md' '*.canvas' || true)
+          if [ -n "$DELETED" ]; then
+            echo "ERROR: Contributors cannot delete existing notes or canvas files:"
+            echo "$DELETED"
+            exit 1
+          fi
+          echo "OK: No notes or canvas files were deleted."
