@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>AD_Notes — Active Directory Attack Flow Canvas</title>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
@@ -105,6 +105,7 @@
       height: 100%;
       cursor: grab;
       position: relative;
+      touch-action: none;
       background-image: radial-gradient(#232834 1px, transparent 1px);
       background-size: 24px 24px;
     }
@@ -151,6 +152,7 @@
       overflow-y: auto;
       font-size: 13px;
       line-height: 1.5;
+      touch-action: pan-y;
       box-shadow: 0 6px 20px rgba(0,0,0,0.35);
     }
     .canvas-node h1 { font-size: 17px; margin: 0 0 8px 0; }
@@ -207,6 +209,29 @@
       font-size: 12px;
       color: var(--muted);
       z-index: 100;
+    }
+    @media (max-width: 640px) {
+      #toolbar {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 10px;
+      }
+      #toolbar .title { font-size: 13px; }
+      #search {
+        order: 10;
+        flex: 1 1 100%;
+        max-width: 100%;
+        font-size: 14px;
+        padding: 8px 10px;
+      }
+      #search-results {
+        top: 102px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+      }
+      .btn { padding: 7px 10px; font-size: 12px; }
+      #status { font-size: 11px; max-width: calc(100vw - 24px); }
     }
   </style>
 </head>
@@ -332,6 +357,53 @@
       scale = newScale;
       applyTransform();
     }, { passive: false });
+
+    // Touch pan & pinch-to-zoom for mobile/tablet
+    let touchMode = null;
+    let lastPinchDist = 0;
+    viewport.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1 && !e.target.closest(".canvas-node")) {
+        touchMode = "pan";
+        startX = e.touches[0].clientX - panX;
+        startY = e.touches[0].clientY - panY;
+      } else if (e.touches.length === 2) {
+        touchMode = "pinch";
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        lastPinchDist = Math.hypot(dx, dy);
+      }
+    }, { passive: false });
+
+    viewport.addEventListener("touchmove", (e) => {
+      if (touchMode === "pan" && e.touches.length === 1) {
+        e.preventDefault();
+        panX = e.touches[0].clientX - startX;
+        panY = e.touches[0].clientY - startY;
+        applyTransform();
+      } else if (touchMode === "pinch" && e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        if (lastPinchDist > 0) {
+          const factor = dist / lastPinchDist;
+          const newScale = Math.min(2.5, Math.max(0.03, scale * factor));
+          const rect = viewport.getBoundingClientRect();
+          const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+          const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+          panX = mx - (mx - panX) * (newScale / scale);
+          panY = my - (my - panY) * (newScale / scale);
+          scale = newScale;
+          applyTransform();
+        }
+        lastPinchDist = dist;
+      }
+    }, { passive: false });
+
+    viewport.addEventListener("touchend", () => {
+      touchMode = null;
+      lastPinchDist = 0;
+    });
 
     document.getElementById("btn-fit").onclick = fitToScreen;
     document.getElementById("btn-zoom-in").onclick = () => { scale = Math.min(2.5, scale * 1.2); applyTransform(); };
