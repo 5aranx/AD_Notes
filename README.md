@@ -8,6 +8,7 @@
 
 Maps the complete enterprise AD kill chain from initial unauthenticated reconnaissance (`M0`) through domain dominance (`M6`) and hybrid/cloud pivoting (`M7`), combining 69 atomic technique playbooks, 8 progression milestones, 12 phase maps, and 55 assessment tools into a single navigable Obsidian vault.
 
+[Live Canvas](https://5aranx.github.io/AD_Notes/) ·
 [Executive Summary](#executive-summary) ·
 [Architecture](#architecture) ·
 [Kill-Chain Taxonomy](#kill-chain-taxonomy) ·
