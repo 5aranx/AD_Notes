@@ -534,6 +534,10 @@
       }
     }
 
+    function encodePath(relPath) {
+      return relPath.split("/").map(encodeURIComponent).join("/");
+    }
+
     async function openNoteDrawer(nodeId, fallbackTitle) {
       const relPath = nodeMapJson[nodeId];
       if (!relPath) return;
@@ -542,13 +546,13 @@
 
     async function openNoteByPath(relPath, fallbackTitle) {
       drawerTitle.textContent = fallbackTitle || relPath;
-      drawerGh.href = `https://github.com/5aranx/AD_Notes/blob/main/${encodeURI(relPath)}`;
+      drawerGh.href = `https://github.com/5aranx/AD_Notes/blob/main/${encodePath(relPath)}`;
       drawerMeta.innerHTML = "";
       drawerContent.innerHTML = "<p>Loading note...</p>";
       drawer.classList.add("open");
 
       try {
-        const res = await fetch(`./${encodeURI(relPath)}`);
+        const res = await fetch(`./${encodePath(relPath)}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         let md = await res.text();
         const fmMatch = md.match(/^---\n([\s\S]*?)\n---\n/);
