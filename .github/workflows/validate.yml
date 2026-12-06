@@ -1,0 +1,50 @@
+name: Validate Vault & Canvas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate JSON & Wikilinks
+        run: |
+          python3 - <<'EOF'
+          import json, re, sys
+          from pathlib import Path
+
+          root = Path(".")
+          json.loads((root / "AD.canvas").read_text(encoding="utf-8"))
+          json.loads((root / "node_map.json").read_text(encoding="utf-8"))
+
+          all_md = list(root.rglob("*.md"))
+          existing = {p.stem for p in all_md}
+          existing.add("AD.canvas")
+
+          broken = []
+          for p in all_md:
+              if p.name == "README.md":
+                  continue
+              txt = p.read_text(encoding="utf-8")
+              for m in re.findall(r"\[\[([^\]]+)\]\]", txt):
+                  target = m.split("|")[0].strip()
+                  if target not in existing:
+                      broken.append((str(p), target))
+
+          if broken:
+              for f, t in broken:
+                  print(f"BROKEN: {f} -> [[{t}]]")
+              sys.exit(1)
+
+          print(f"OK: {len(all_md)} markdown files, 0 broken wikilinks.")
+          EOF
