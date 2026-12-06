@@ -449,20 +449,25 @@
           }
         });
 
-        // Render mermaid diagrams inside nodes
+        fitToScreen();
+        statusEl.textContent = `${allNodes.length} nodes · ${(data.edges || []).length} edges · Drag to pan, scroll to zoom`;
+
+        // Render mermaid diagrams inside nodes (isolated per-diagram so one syntax quirk never breaks the canvas)
         const mermaidBlocks = document.querySelectorAll("pre code.language-mermaid");
         for (let i = 0; i < mermaidBlocks.length; i++) {
           const code = mermaidBlocks[i];
           const pre = code.parentElement;
-          const div = document.createElement("div");
-          div.className = "mermaid";
-          div.textContent = code.textContent;
-          pre.replaceWith(div);
+          const src = code.textContent;
+          try {
+            const { svg } = await mermaid.render(`mmd-${i}`, src);
+            const div = document.createElement("div");
+            div.className = "mermaid";
+            div.innerHTML = svg;
+            pre.replaceWith(div);
+          } catch (_) {
+            // Keep original code block if Mermaid syntax fails
+          }
         }
-        await mermaid.run({ querySelector: ".mermaid" });
-
-        fitToScreen();
-        statusEl.textContent = `${allNodes.length} nodes · ${(data.edges || []).length} edges · Drag to pan, scroll to zoom`;
       } catch (err) {
         statusEl.textContent = `Failed to load AD.canvas: ${err.message}`;
       }
